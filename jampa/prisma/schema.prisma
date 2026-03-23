@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model colegios {
+  id_colegio        Int      @id @default(autoincrement())
+  nombre_colegio    String   @unique @db.VarChar(150)
+  ubicacion         String?  @db.VarChar(255)
+  contacto_director String?  @db.VarChar(100)
+  fecha_registro    DateTime @default(now()) @db.Timestamp(0)
+
+  alumnos    alumnos[]
+  relaciones colegio_cursos[]
+}
+
+enum NivelCurso {
+  Primaria
+  Secundaria
+  General
+}
+
+model cursos {
+  id_curso     Int         @id @default(autoincrement())
+  nombre_curso String      @db.VarChar(150)
+  descripcion  String?
+  nivel        NivelCurso? @default(General)
+
+  relaciones   colegio_cursos[]
+  certificados certificados[]
+
+  @@unique([nombre_curso, nivel])
+}
+
+model colegio_cursos {
+  id_relacion Int     @id @default(autoincrement())
+  id_colegio  Int
+  id_curso    Int
+  instructor  String? @db.VarChar(100)
+  periodo     String? @db.VarChar(50)
+
+  colegio colegios @relation(fields: [id_colegio], references: [id_colegio])
+  curso   cursos   @relation(fields: [id_curso], references: [id_curso])
+
+  inscripciones       inscripciones[]
+  sesiones_asistencia sesiones_asistencia[]
+
+  @@unique([id_colegio, id_curso])
+}
+
+model alumnos {
+  id_alumno         Int       @id @default(autoincrement())
+  id_colegio        Int
+  nombre_completo   String    @db.VarChar(150)
+  grado_grupo       String?   @db.VarChar(50)
+  fecha_inscripcion DateTime? @db.Date
+
+  colegio       colegios        @relation(fields: [id_colegio], references: [id_colegio])
+  certificados  certificados[]
+  inscripciones inscripciones[]
+  asistencias   asistencias[]
+
+  @@unique([id_colegio, nombre_completo])
+}
+
+model inscripciones {
+  id_inscripcion    Int       @id @default(autoincrement())
+  id_relacion       Int
+  id_alumno         Int
+  fecha_inscripcion DateTime? @db.Date
+
+  relacion colegio_cursos @relation(fields: [id_relacion], references: [id_relacion])
+  alumno   alumnos        @relation(fields: [id_alumno], references: [id_alumno])
+
+  @@unique([id_relacion, id_alumno])
+}
+
+model certificados {
+  id_certificado  Int      @id @default(autoincrement())
+  id_alumno       Int
+  id_curso        Int
+  uuid_validacion String   @unique @db.VarChar(36)
+  fecha_emision   DateTime @db.Date
+  status          Int?     @default(1) @db.TinyInt
+
+  alumno alumnos @relation(fields: [id_alumno], references: [id_alumno])
+  curso  cursos  @relation(fields: [id_curso], references: [id_curso])
+}
+
+model usuarios {
+  id            Int      @id @default(autoincrement())
+  nombre        String   @db.VarChar(120)
+  username      String   @unique @db.VarChar(60)
+  password_hash String   @db.VarChar(255)
+  rol           String   @default("admin") @db.VarChar(30)
+  created_at    DateTime @default(now()) @db.Timestamp(0)
+}
+
+model sesiones_asistencia {
+  id_sesion   Int      @id @default(autoincrement())
+  id_relacion Int
+  fecha       DateTime @db.Date
+  created_at  DateTime @default(now()) @db.Timestamp(0)
+
+  relacion    colegio_cursos @relation(fields: [id_relacion], references: [id_relacion])
+  asistencias asistencias[]
+
+  @@unique([id_relacion, fecha])
+}
+
+model asistencias {
+  id_asistencia Int      @id @default(autoincrement())
+  id_sesion     Int
+  id_alumno     Int
+  presente      Boolean  @default(false)
+  created_at    DateTime @default(now()) @db.Timestamp(0)
+
+  sesion sesiones_asistencia @relation(fields: [id_sesion], references: [id_sesion])
+  alumno alumnos             @relation(fields: [id_alumno], references: [id_alumno])
+
+  @@unique([id_sesion, id_alumno])
+}
